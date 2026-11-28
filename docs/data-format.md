@@ -78,7 +78,7 @@ Services add rows to this list. For each configured service, a postcode is also 
 - A postcode with fewer than `service_min` reachable pharmacies for a service is counted in `services.<key>.postcodes_short` (see the manifest).
 
 - `straight_m`: straight-line metres
-- `walk_m` and `walk_s`: walking metres and seconds. They use UK walking rules (`foot-gb`, in `pipeline/osrm/foot-gb.lua`): OSRM's foot profile, plus cycle paths (unless tagged `foot=no`), bridleways, and trunk roads where a pavement is mapped.
+- `walk_m` and `walk_s`: walking metres and seconds. They use UK walking rules (`foot-gb`, in `pipeline/osrm/foot-gb.lua`): OSRM's foot profile, plus cycle paths (unless tagged `foot=no`), bridleways, trunk roads where a pavement is mapped, and roads whose pavement is mapped separately (`sidewalk=separate`). Postcodes and pharmacies are never placed on a back lane (`service=alley`).
 - `drive_s`: driving seconds (OSRM car profile)
 - `walk_cycle`: `1` when the best walk needs a cycle path not signed for walkers (no `foot=yes`, `designated` or `permissive`), meaning that avoiding it is impossible or adds more than 50 m. Otherwise blank.
 - A blank walk or drive cell means no route was found, for example to an island with no ferry in the map data.

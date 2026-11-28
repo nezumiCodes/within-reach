@@ -87,7 +87,7 @@ Design: `docs/superpowers/specs/2026-11-22-walking-rules-and-reachable-pharmacie
 | **Great Britain** (1,748,230 postcodes) | **183** | **5** |
 
 - **Oban** (Argyll and Bute) was fixed by the same rules, so it wasn't a separate cause after all. PA34 4AA now lists the two George Street pharmacies first.
-- **Crowthorne** (Wokingham): 5 postcodes still have no walking route, but every one has pharmacies reachable by car, so no postcode is left without a route (`postcodes_without_route` is 0 in every area). The cause is still to be investigated.
+- **Crowthorne** (Wokingham): 5 postcodes still have no walking route, but every one has pharmacies reachable by car, so no postcode is left without a route (`postcodes_without_route` is 0 in every area). Fixed later: see Separately mapped pavements and back lanes.
 - **No postcode needed the 25 km cap**: `postcodes_widened_to_cap` is 0 in every area.
 - **Allhallows (ME3 9EJ)** on the live site: Knights Pharmacy and Hoo Pharmacy, then four Sheerness pharmacies (reachable by car over the Sheppey crossing, 45–47 minutes).
 - **Run time:** 141 minutes, against 93–100 minutes for earlier full runs. The slowest shard took 53 minutes, and the Scottish shards took at most 26.
@@ -143,3 +143,30 @@ Design: `docs/superpowers/specs/2026-11-24-needle-exchange-filter-design.md`.
 - **Two reference cases added**, chosen from a test snapshot, so they must be rechecked on the first production run: SY14 8JA (Malpas, nearest needle exchange 16 km) and CH1 2DY (Chester centre, all 17 candidates kept plus 3 needle exchange rows beyond 5 km). Service cases are skipped while services are off.
 
 **Open question: refresh.** DoHS terms ask for a 24-hour refresh of cached content. The pipeline is monthly, because routes depend on the service list. Whether monthly is acceptable is with NHS England. If not, the planned follow-up is a small daily job that publishes a service list, so the app can hide pharmacies that have dropped a service.
+
+## Separately mapped pavements and back lanes
+
+Found 27 Nov 2026, from the 5 Crowthorne postcodes (RG40 3NQ, RG45 6BX, RG45 6DB, RG45 6EB, RG45 6EF) that still had no walking route after the UK walking rules.
+
+- **The cause.** OSRM v26.11's stock foot profile drops any road tagged `sidewalk=separate` (or the `:both`, `:left` and `:right` forms), on the grounds that its pavement is mapped as its own way. In Crowthorne the A321 and the Bramley Grove / The Brambles estate roads carry that tag, but the mapped pavements don't join up (one stops 4 m short of the A321), so the estate was a walking island.
+- **Separately mapped pavements: roads stay walkable, at a cost.** `foot-gb.lua` retries a road the stock rules dropped, with its sidewalk tags hidden, if a `sidewalk*=separate` tag is the only reason it was dropped. Any other reason (`foot=no`, `access=private` and so on) still drops it, and trunk roads still need a pavement or foot tag. Each metre of such a road weighs 1.25 times a normal metre (`SEPARATE_FACTOR = 0.8`), so where the mapped pavement does join up it's still used, unless it's more than about a quarter longer. Walking times and distances shown are unchanged: the cost only affects which way is chosen. OSRM ignores per-way rates while the weight is named `duration`, so the weight is named `walk`, every way gets a rate, and turns cost their duration.
+- **Back lanes are never a start or end point.** Letting those roads join up connected a back lane (`highway=service`, `service=alley`) behind Great Hollands Square in Bracknell. Great Hollands Pharmacy's point is 13 m from the lane and 15 m from the square, so walks to it began ending round the back, about 320 m longer, for 484 Wokingham postcodes. Back lanes stay walkable, but no postcode or pharmacy is placed on one (`is_startpoint = false`).
+- **Not driveways.** Treating `service=driveway` the same way was measured and rejected: many rural homes are reached only by a long private drive, and moving them onto another road added up to 8 km (LL23 7HD near Bala, CW9 7SB, RG9 3HH).
+- **Not only primary roads.** Limiting the change to some road types doesn't fix Crowthorne, because the A321 there is a primary road and the estate roads are residential.
+- **`walk_profile` stays `foot-gb`.** The name identifies the rule set's file. The app doesn't read it, and this file's history records each change.
+
+**Effect, measured on 28 Nov 2026** (same November sources, four areas: Wokingham, Cheshire West and Chester, Medway, Betsi Cadwaladr; 46,632 postcodes, 548,137 rows):
+
+| Area | Postcodes without a walking route, before | After | Rows with a different walk | Rows more than 50 m longer |
+|---|---|---|---|---|
+| Wokingham (E06000041) | 5 (Crowthorne) | 0 | 44.3% | 25 |
+| Cheshire West and Chester (E06000050) | 0 | 0 | 6.6% | 64 |
+| Medway (E06000035) | 0 | 0 | 37.6% | 230 |
+| Betsi Cadwaladr (W11000023) | 0 | 0 | 10.9% | 188 |
+
+- **No postcode's list of pharmacies changed**, only distances and order. Most changed walks are shorter: roads that were cut off are now usable.
+- **Longer walks are mostly corrections.** For example ME5 7TH to Wayfield Pharmacy went from 931 m to 1,953 m; checked by hand during the measurement, the shorter walk was the wrong one.
+- **One-off outliers come from map gaps.** LL41 4NY (Blaenau Ffestiniog) is 158 m from a back lane and 159 m from a side road. With the lane ruled out it starts on the side road, which leads only onto the A470, and the A470 has no mapped pavement. Its walks are about 4.7 km longer. Only 7 of the 46,632 postcodes have any walk more than 200 m longer than with the pavement change alone.
+- **Crowthorne** now walks to Dukes Pharmacy (RG45 6DS): 1.2–1.7 km.
+- **Two reference cases added:** RG45 6EB (Crowthorne, Dukes Pharmacy 1,209 m) and RG40 3BQ (Great Hollands Pharmacy 2,753 m, with a ±5% range so that walks placed on the back lane would fail it).
+- **Build time** for the four areas: about 5 minutes before; the test builds took 6–8 minutes while other work was running, so the difference isn't measured cleanly.
