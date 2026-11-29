@@ -1,11 +1,11 @@
 # Reference postcodes
 
-`expectations.toml` holds 10 postcodes around Chester and Wrexham, chosen to cover a city centre, suburbs, both sides of the England–Wales border and two rural towns. Every monthly run checks them (`check --reference`), and the release is not published if any case fails.
+`expectations.toml` started with 10 postcodes around Chester and Wrexham, chosen to cover a city centre, suburbs, both sides of the England–Wales border and two rural towns. Later cases each guard a specific fix (Lache, Allhallows, needle exchange, Crowthorne, Great Hollands); the comment above each case says why it's there. Every monthly run checks them (`check --reference`), and the release is not published if any case fails.
 
 For each postcode:
 
 - `nearest`: the three nearest pharmacies on foot, as `Nation:code`. Order is not compared, because pharmacies a few tens of metres apart swap places when OpenStreetMap paths are edited.
-- `walk_m_range`: the shortest walk in metres, ±15% of the value in the November 2026 build.
+- `walk_m_range`: the shortest walk in metres, ±15% of the value in the November 2026 build. RG40 3BQ uses ±5%, because the error it guards against (walks placed on a back lane) adds about 12%.
 
 ## How they were checked
 

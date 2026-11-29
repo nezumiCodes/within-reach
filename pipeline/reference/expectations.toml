@@ -110,3 +110,22 @@ walk_m_range = [72, 98]
 service = "nsp"
 min_rows = 3
 beyond_m = 5000
+
+[[case]]
+# Crowthorne, The Brambles (added Nov 2026, separately mapped pavements): the estate's roads and
+# the A321 are tagged sidewalk=separate, and their mapped pavements don't join up, so under the
+# stock rules the estate had no walking route out. Dukes Pharmacy RG45 6DS 1,209 m; Jats
+# Pharmacy RG40 3RB 2,830 m; H A McParland RG45 7AP 2,897 m.
+postcode = "RG45 6EB"
+nearest = ["England:FWC78", "England:FQ649", "England:FKY97"]
+walk_m_range = [1028, 1390]
+
+[[case]]
+# Great Hollands, Bracknell (added Nov 2026, back lanes): Great Hollands Pharmacy's point is a
+# few metres nearer the back lane behind the shops than Great Hollands Square. If walks were
+# placed on the lane, this one would be about 320 m longer (3,073 m), so the range is +/-5%,
+# not 15%. Great Hollands Pharmacy RG12 8UX 2,753 m; Boots RG40 1AT 3,125 m; Rose Street
+# Pharmacy RG40 1XS 3,168 m.
+postcode = "RG40 3BQ"
+nearest = ["England:FWC42", "England:FMQ41", "England:FNC80"]
+walk_m_range = [2615, 2891]

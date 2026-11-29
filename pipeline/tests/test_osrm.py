@@ -61,6 +61,15 @@ SCENARIOS: dict[str, dict[str, str]] = {
     "trunk_foot": {"highway": "trunk", "sidewalk": "no", "foot": "designated"},
     "street": {"highway": "residential"},
     "detour": {"highway": "cycleway"},  # plus a residential way round, about three times longer
+    # Roads whose pavement is mapped as its own way (Crowthorne): walkable, at a cost.
+    "separate": {"highway": "residential", "sidewalk": "separate"},
+    "separate_left": {"highway": "residential", "sidewalk:left": "separate"},
+    "separate_foot_no": {"highway": "residential", "sidewalk": "separate", "foot": "no"},
+    "separate_private": {"highway": "residential", "sidewalk": "separate", "access": "private"},
+    "separate_trunk": {"highway": "trunk", "sidewalk": "separate"},
+    "separate_pavement": {"highway": "residential", "sidewalk": "separate"},  # plus its pavement
+    # A street, with a back lane behind it that sits nearer the far point (Great Hollands).
+    "back_lane": {"highway": "residential"},
 }
 BASE_LAT, BASE_LON = 53.0, -2.9
 STEP_LON = 0.02  # about 1.3 km between scenarios
@@ -96,6 +105,20 @@ def _walk_rules_osm(path: Path) -> dict[str, tuple[LatLon, LatLon]]:
             c1, c2 = node(BASE_LAT + STUB, east), node(BASE_LAT + STUB + LINK, east)
             way([a_in, c1, c2, b_in], {"highway": "residential"})
         ends[name] = ((BASE_LAT, lon), (BASE_LAT + 2 * STUB + LINK, lon))
+        if name == "separate_pavement":
+            # The pavement, about 30 m east: about 460 m against the road's 400 m.
+            east = lon + 0.00045
+            c1, c2 = node(BASE_LAT + STUB, east), node(BASE_LAT + STUB + LINK, east)
+            way([a_in, c1, c2, b_in], {"highway": "footway", "footway": "sidewalk"})
+        if name == "back_lane":
+            # The far point is halfway along the street, 20 m east of it. A back lane runs
+            # 34 m east, joining the street only at its far end, so a point snapped to the lane
+            # walks round: about 850 m, against about 310 m from the street.
+            mid = BASE_LAT + STUB + LINK / 2
+            lane = lon + 0.0005
+            l1, l2 = node(mid, lane), node(BASE_LAT + 2 * STUB + LINK, lane)
+            way([l1, l2, b_out], {"highway": "service", "service": "alley"})
+            ends[name] = ((BASE_LAT, lon), (mid, lon + 0.0003))
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6" generator="test">'
     path.write_text(xml + "".join(nodes) + "".join(ways) + "</osm>\n", encoding="utf-8")
     return ends
@@ -144,3 +167,20 @@ def test_walk_rules_foot_gb_against_stock(tmp_path: Path) -> None:
         direct, round_ = walk("detour"), walk("detour", exclude="cycleway")
         assert direct is not None and round_ is not None and round_ > direct + 500
         assert stock("detour") == round_
+
+        # A separately mapped pavement that doesn't join up no longer cuts the road off.
+        assert walk("separate") is not None and stock("separate") is None
+        assert walk("separate_left") is not None and stock("separate_left") is None
+        # Only the pavement tag is set aside: other reasons to drop a road still apply.
+        assert walk("separate_foot_no") is None
+        assert walk("separate_private") is None
+        assert walk("separate_trunk") is None  # trunk roads still need a pavement or foot tag
+        # Where the pavement does join up, it's used, even when the road is a little shorter.
+        on_road, on_pavement = walk("separate"), walk("separate_pavement")
+        assert on_road is not None and on_pavement is not None
+        assert on_pavement > on_road + 30
+        # A back lane is never a start or end point: the far point is placed on the street.
+        lane = walk("back_lane")
+        assert lane is not None and lane < 400
+        stock_lane = stock("back_lane")
+        assert stock_lane is not None and stock_lane > 700  # the stock rules snap to the lane
